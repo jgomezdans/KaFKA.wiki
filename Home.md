@@ -41,6 +41,14 @@ class Observations(object):
 ```
 There are examples of these kind of classes in [here](https://github.com/jgomezdans/KaFKA/tree/master/kafka/input_output)
 
+But generally speaking, we can define the return object from `get_band_data` as
+```python
+return_object=namedtuple("observation_return_object", "observations uncertainty mask metadata emulator")
+```
+Currently, the observations and the mask are 2D arrays (remember they refer to a single band and time step), resampled to match the extent and resolution of the state mask. The mask refers to invalid pixels due to the observations (e.g. clouds and so on), not due to the state mask. The metadata usually contains information such as imaging geometry, broadly speaking information required to run the observation operator but that is not part of the state parameters. The emulator is a reference to an emulator for the relevant band. Uncertainty here is provided as a CSR-format sparse matrix, and it stores the **inverse** observation covariance for the current band. In future versions, information about the point spread function (PSF) should also be included, although I'm yet to figure out how this is best encoded...
+
+The previous discussion suggests that an `Observations` class will need some setup that will need to be aware of the state mask, and will be able to reproject the actual observations to match that mask, as done [here](https://github.com/jgomezdans/KaFKA/blob/c0ebd1f5556a789b8171ad0338b48a1944a64e8f/kafka/input_output/Sentinel2_Observations.py#L151).
+
 
 ## The prior class
 Again, the class is quite flexible, and only requires a single method to exist with a defined interface:
