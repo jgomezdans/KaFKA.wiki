@@ -43,7 +43,8 @@ There are examples of these kind of classes in [here](https://github.com/jgomezd
 
 But generally speaking, we can define the return object from `get_band_data` as
 ```python
-return_object=namedtuple("observation_return_object", "observations uncertainty mask metadata emulator")
+return_object=namedtuple("observation_return_object", 
+              "observations uncertainty mask metadata emulator")
 ```
 Currently, the observations and the mask are 2D arrays (remember they refer to a single band and time step), resampled to match the extent and resolution of the state mask. The mask refers to invalid pixels due to the observations (e.g. clouds and so on), not due to the state mask. The metadata usually contains information such as imaging geometry, broadly speaking information required to run the observation operator but that is not part of the state parameters. The emulator is a reference to an emulator for the relevant band. Uncertainty here is provided as a CSR-format sparse matrix, and it stores the **inverse** observation covariance for the current band. In future versions, information about the point spread function (PSF) should also be included, although I'm yet to figure out how this is best encoded...
 
@@ -53,8 +54,13 @@ The previous discussion suggests that an `Observations` class will need some set
 ## The prior class
 Again, the class is quite flexible, and only requires a single method to exist with a defined interface:
 
-*`process_prior(self, time, inv_cov=True)`, where time is a timestep in `datetime.datetime` format, and we can choose between returning the mean and either the inverse covariance matrix or the covariance matrix. The method should return the state mean and either the covariance or inverse covariance matrix (as a sparse matrix).
+*`process_prior(self, time, inv_cov=True)`, where time is a timestep in `datetime.datetime` format, and we can choose between returning the mean and either the inverse covariance matrix or the covariance matrix. The method should return the state mean and either the covariance or inverse covariance matrix (as a sparse matrix). The order of the elements and so on is as defined [above](https://github.com/multiply-org/KaFKA-InferenceEngine/wiki#the-state-vector-and-the-covariance-information).
 
+Note that if the prior information is retrieved from files, the prior class will likely need access to the state mask (so you can e.g. use on-the-fly reprojecting/resampling like a champ). But that might not be necessary in all circumstances.
+
+## The state propagator
+
+Between two time steps, the state can change according to a dynamical model. This is also part of the prior, and in KaFKA, we take this information to be independent to the other more traditional type of prior information. The strategy to propagate the state can be quite different depending on the problem, so KaFKA expects a pointer to a function (well, OK, the Python equivalent of that ;-D) to propagate the state mean vector and inverse covariance matrix between two steps. This is done by setting the variable `state_propagator` in `LinearKalman` to be this function (or `None` if you don't want to consider this). 
 
 
 
