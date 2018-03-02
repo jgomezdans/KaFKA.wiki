@@ -66,7 +66,8 @@ Quite simply, you just pass the class instance and/or pointer to function to the
                       create_nonlinear_observation_operator,parameter_list,
                       state_propagation=state_propagator,
                       prior=the_prior,
-                      linear=False)```
+                      linear=False)
+```
 
 The `state_propagator` function is passed, and also the `prior` instance. Details of their individual interfaces are given below. In case you don't want to use one or the other, you can set either to `None` (but you must have one of them always set).
 
