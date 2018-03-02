@@ -52,17 +52,47 @@ Currently, the observations and the mask are 2D arrays (remember they refer to a
 
 The previous discussion suggests that an `Observations` class will need some setup that will need to be aware of the state mask, and will be able to reproject the actual observations to match that mask, as done [here](https://github.com/jgomezdans/KaFKA/blob/c0ebd1f5556a789b8171ad0338b48a1944a64e8f/kafka/input_output/Sentinel2_Observations.py#L151).
 
+## Prior information
 
-## The prior class
+In a system such as that envisaged by KaFKA, normality assumptions result in all prior information being defined by a mean state vector and an associated inverse covariance matrix. Element ordering and more details of this are given [above](https://github.com/multiply-org/KaFKA-InferenceEngine/wiki#the-state-vector-and-the-covariance-information).
+
+Further, there are two ways of providing prior information. One is to query e.g. a database to provide the prior mean and inverse covariance matrix data, and another one is to base the prior information in the last inferred state. While the former approach is more generic, the latter is more practical for parameters that where little information is available, or for parameters with temporal trajectories that can be easily parameterised by a simple (linear model). The first type is what we term later on *"the prior class"*, and in this case, can be completely independent of any past inferences made by KaFKA. The state propagator however, takes the last inference as a starting point. Both approaches are detailed below.
+
+### Using the priors with `LinearKalman`
+Quite simply, you just pass the class instance and/or pointer to function to the `LinearKalman` creator:
+```python
+
+    kf = LinearKalman(bhr_data, output, mask, 
+                      create_nonlinear_observation_operator,parameter_list,
+                      state_propagation=state_propagator,
+                      prior=the_prior,
+                      linear=False)```
+
+The `state_propagator` function is passed, and also the `prior` instance. Details of their individual interfaces are given below. In case you don't want to use one or the other, you can set either to `None` (but you must have one of them always set).
+
+
+### The prior class
 Again, the class is quite flexible, and only requires a single method to exist with a defined interface:
 
 *`process_prior(self, time, inv_cov=True)`, where time is a timestep in `datetime.datetime` format, and we can choose between returning the mean and either the inverse covariance matrix or the covariance matrix. The method should return the state mean and either the covariance or inverse covariance matrix (as a sparse matrix). The order of the elements and so on is as defined [above](https://github.com/multiply-org/KaFKA-InferenceEngine/wiki#the-state-vector-and-the-covariance-information).
 
 Note that if the prior information is retrieved from files, the prior class will likely need access to the state mask (so you can e.g. use on-the-fly reprojecting/resampling like a champ). But that might not be necessary in all circumstances.
 
-## The state propagator
+### The state propagator
 
 Between two time steps, the state can change according to a dynamical model. This is also part of the prior, and in KaFKA, we take this information to be independent to the other more traditional type of prior information. The strategy to propagate the state can be quite different depending on the problem, so KaFKA expects a pointer to a function (well, OK, the Python equivalent of that ;-D) to propagate the state mean vector and inverse covariance matrix between two steps. This is done by setting the variable `state_propagator` in `LinearKalman` to be this function (or `None` if you don't want to consider this). 
+
+The general interface to the state propagator is
+```python
+state_propagator(x_analysis, P_analysis, 
+                 P_analysis_inverse, M_matrix, Q_matrix)
+```
+where `x_analysis` is the state mean vector at the last time, `P_analysis` is the covariance matrix associated with `x_analysis`, but will more often than not be `None`. `P_analysis_inverse` is the **inverse** covariance matrix associated with `x_analysis`, but can also be `None` (either `P_analysis` or `P_analysis_inverse` need to be defined). `M_matrix` is the dynamic model propagating the state from one time step to the next. This is very flexible, provided that the model is linear. `Q_matrix` is the model uncertainty inflation matrix. As a consequence of using an inaccurate model, we expect that additional uncertainty will creep into the estimate of the state, so this matrix encodes that concept.
+
+Note that the simplest possible state propagation is one where the model (`M_matrix`) is identity and the `Q_matrix` is a diagonal matrix. This basically means that we assume the mean state doesn't change, but we just increase uncertainty around it. 
+
+### Combining the prior and the state propagation
+In case both the prior and the state propagator are available, they will be combined internally (they are two independent multivariate gaussians), but note that they truly must be (statistically speaking) **independent**.
 
 
 
