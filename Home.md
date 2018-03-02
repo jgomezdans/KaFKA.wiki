@@ -1,5 +1,7 @@
 # An example of using KaFKA
 
+(You can see a small example of this [here](https://github.com/multiply-org/KaFKA-InferenceEngine/raw/master/kafka_test_Py36.py))
+
 KaFKA relies on a few things:
 
 1. The existence of an observation operator (e.g. RT model) interfaced by a Gaussian Process emulator (not necessarily, but it helps)
